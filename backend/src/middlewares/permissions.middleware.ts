@@ -43,7 +43,7 @@ export const hasOrgPermissions = async (req: Request, _res: Response, next: Next
   const { orgId } = req.params as { orgId: string };
 
   const userIsGlobalAdmin = req.user.role === 'global_admin';
-  const userCanEditOrg = req.user.children.includes(parseInt(orgId, 10));
+  const userCanEditOrg = req.user.role === 'department_admin' && req.user.children.includes(parseInt(orgId, 10));
   const allowed = userIsGlobalAdmin || userCanEditOrg;
 
   if (allowed) {
