@@ -69,12 +69,9 @@ export const AdminTemplateSidebarActivities: React.FC<AdminTemplateSidebarActivi
           .filter((org) => !!org?.template)
           .map((org, index) => {
             return (
-              <>
-                <Accordion key={`template-accordion-${index}`} data-cy={`template-accordion-${index}`} size="sm">
-                  <Accordion.Item
-                    key={`template-accordion-items-${index}`}
-                    data-cy={`template-accordion-item-${index}`}
-                  >
+              <React.Fragment key={org.orgId}>
+                <Accordion data-cy={`template-accordion-${index}`} size="sm">
+                  <Accordion.Item data-cy={`template-accordion-item-${index}`}>
                     <Accordion.Item.Header>
                       <Accordion.Item.Title>
                         <h4 className="text-h4-sm">{org.orgName}</h4>
@@ -136,7 +133,7 @@ export const AdminTemplateSidebarActivities: React.FC<AdminTemplateSidebarActivi
                   </Accordion.Item>
                 </Accordion>
                 <Divider className="mt-0 mb-8 py-0" />
-              </>
+              </React.Fragment>
             );
           })
       : loadingTemplates ?
