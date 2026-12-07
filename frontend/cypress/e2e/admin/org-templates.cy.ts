@@ -90,7 +90,7 @@ describe('Uses the organization templates', () => {
     cy.get('[data-cy^="template-card-"]').should('have.length', 1);
     cy.get('[data-cy="communication-channel-inherited"]').should('not.exist');
 
-    cy.get('[data-cy="communication-channel-switch"]').should('exist').click({ force: true });
+    cy.get('[data-cy="communication-channel-switch"]').should('exist').siblings('.sk-form-switch').click();
     cy.wait('@patchOrganization').its('request.body').should('deep.equal', { communicationChannels: ['EMAIL'] });
 
     cy.get('.sk-snackbar-content').should('exist').contains('Mailutskick aktiverades för Org 2775');
@@ -106,7 +106,7 @@ describe('Uses the organization templates', () => {
       cy.get('a[data-menuindex="27752"]').contains('Org2 AO Org2').click();
     });
 
-    cy.get('[data-cy="communication-channel-switch"]').should('exist').click({ force: true });
+    cy.get('[data-cy="communication-channel-switch"]').should('exist').siblings('.sk-form-switch').click();
     cy.wait('@patchOrganization');
 
     cy.get('.sk-snackbar-content')

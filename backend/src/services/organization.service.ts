@@ -29,11 +29,6 @@ const traverseOrgTree = (orgTree: OrganizationTree, children: number[]) => {
   return children;
 };
 
-/** Communication channels are set on department level (förvaltning/bolag) and copied to every unit below it. */
-export const DEPARTMENT_TREE_LEVEL = 2;
-const ORGANIZATION_FILTER_CHUNK_SIZE = 50;
-const UPDATE_BATCH_SIZE = 10;
-
 export interface CommunicationChannelsUpdateResult {
   organization?: Organization;
   failed: number[];
@@ -56,22 +51,24 @@ const hasSameChannels = (a: CommunicationChannel[] = [], b: CommunicationChannel
 const getOrganizationsByNumbers = async (orgNumbers: number[], user: ClientUser): Promise<Organization[]> => {
   const apiService = new ApiService();
   const checklist = APIS.find(api => api.name === 'checklist');
-  const organizations: Organization[] = [];
-  for (const numbers of chunk(orgNumbers, ORGANIZATION_FILTER_CHUNK_SIZE)) {
+  const getChunk = async (numbers: number[]): Promise<Organization[]> => {
     const query = numbers.map(id => `organizationFilter=${id}`).join('&');
     try {
       const res = await apiService.get<Organization[]>(
         { url: `${checklist.name}/${checklist.version}/${MUNICIPALITY_ID}/organizations?${query}` },
         user,
       );
-      organizations.push(...(res.data ?? []));
+      return res.data ?? [];
     } catch (e) {
       if (e?.status !== 404) {
         throw e;
       }
+      return [];
     }
-  }
-  return organizations;
+  };
+  // 50 organizations per request keeps the URL short. Only a handful of read requests, so they can run at the same time.
+  const chunks = await Promise.all(chunk(orgNumbers, 50).map(getChunk));
+  return chunks.flat();
 };
 
 /**
@@ -101,7 +98,8 @@ export const updateDepartmentCommunicationChannels = async (
   if (!orgTree?.orgId) {
     throw new HttpException(404, 'Could not find organization');
   }
-  if (orgTree.treeLevel !== DEPARTMENT_TREE_LEVEL) {
+  // Level 2 is department level (förvaltning/bolag)
+  if (orgTree.treeLevel !== 2) {
     throw new HttpException(400, 'Communication channels can only be set on department level');
   }
 
@@ -143,7 +141,8 @@ export const updateDepartmentCommunicationChannels = async (
       failed.push(org.orgId);
     });
 
-  for (const batch of chunk(descendants, UPDATE_BATCH_SIZE)) {
+  // 10 updates at a time, one batch after another, so a large department does not flood the checklist API
+  for (const batch of chunk(descendants, 10)) {
     await Promise.all(batch.map(applyAndCollect));
   }
   if (failed.length === 0) {
