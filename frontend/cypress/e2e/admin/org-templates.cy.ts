@@ -37,7 +37,9 @@ describe('Uses the organization templates', () => {
       cy.contains('21 nov 2024');
       cy.contains('Publicerad');
     });
-    cy.get('[data-cy="communication-channel-switch"]').should('exist');
+    // Org 2775 is level 1 - mail posting is only set on department level (2)
+    cy.get('[data-cy="communication-channel-switch"]').should('not.exist');
+    cy.get('[data-cy="communication-channel-inherited"]').should('not.exist');
   });
 
   it('navigates to organization with no template', () => {
@@ -78,22 +80,57 @@ describe('Uses the organization templates', () => {
     cy.wait('@postOrgTemplates');
   });
 
-  it('can toggle communication channel', () => {
-    cy.intercept('PATCH', '**/api/org/1', { fixture: 'templates-org-2669.json' }).as('patchOrganization');
+  it('can toggle communication channel on department level', () => {
+    cy.intercept('PATCH', '**/api/org/27752', { data: { failed: [] }, message: 'success' }).as('patchOrganization');
     cy.visit('http://localhost:3000/admin/templates');
     cy.get('[data-cy="organization-tree"]').within(() => {
       cy.get('a[data-menuindex="2775"]').contains('Org 2775').click();
+      cy.get('a[data-menuindex="27752"]').contains('Org2 AO Org2').click();
     });
-    cy.get('h2').should('include.text', 'Org 2775');
     cy.get('[data-cy^="template-card-"]').should('have.length', 1);
-    cy.get('[data-cy="template-card-4b955690-f49d-4116-8c94-6076d93c6303"]').within(() => {
-      cy.contains('Publicerad');
-    });
+    cy.get('[data-cy="communication-channel-inherited"]').should('not.exist');
 
-    cy.get('[data-cy="communication-channel-switch"]').should('exist').click({ force: true });
-    cy.wait('@patchOrganization');
+    cy.get('[data-cy="communication-channel-switch"]').should('exist').siblings('.sk-form-switch').click();
+    cy.wait('@patchOrganization').its('request.body').should('deep.equal', { communicationChannels: ['EMAIL'] });
 
     cy.get('.sk-snackbar-content').should('exist').contains('Mailutskick aktiverades för Org 2775');
+  });
+
+  it('shows an error when some units could not be updated', () => {
+    cy.intercept('PATCH', '**/api/org/27752', { data: { failed: [17, 18] }, message: 'success' }).as(
+      'patchOrganization'
+    );
+    cy.visit('http://localhost:3000/admin/templates');
+    cy.get('[data-cy="organization-tree"]').within(() => {
+      cy.get('a[data-menuindex="2775"]').contains('Org 2775').click();
+      cy.get('a[data-menuindex="27752"]').contains('Org2 AO Org2').click();
+    });
+
+    cy.get('[data-cy="communication-channel-switch"]').should('exist').siblings('.sk-form-switch').click();
+    cy.wait('@patchOrganization');
+
+    cy.get('.sk-snackbar-content')
+      .should('exist')
+      .contains('Mailutskick kunde inte uppdateras för 2 underliggande enheter');
+  });
+
+  it('shows mail posting as controlled by the department below department level', () => {
+    cy.intercept('GET', '**/api/org/17/template', { statusCode: 404 });
+    cy.visit('http://localhost:3000/admin/templates');
+    cy.get('[data-cy="organization-tree"]').within(() => {
+      cy.get('a[data-menuindex="2775"]').contains('Org 2775').click();
+      cy.get('a[data-menuindex="27752"]').contains('Org2 AO Org2').click();
+      cy.get('a[data-menuindex="17"]').click();
+    });
+    cy.get('h2').should('include.text', 'Org2 AO Org2');
+
+    cy.get('[data-cy="communication-channel-switch"]').should('not.exist');
+    cy.get('[data-cy="communication-channel-inherited"]')
+      .should('contain.text', 'Mailutskick är inte aktiverat')
+      .and('contain.text', 'Mailutskick styrs av')
+      .find('a')
+      .should('have.attr', 'href')
+      .and('include', '/admin/templates/27752');
   });
 
   it('displays template sidebar correctly', () => {

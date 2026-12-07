@@ -2,7 +2,7 @@ import { Checklist, CommunicationChannel, Organization as OrganizationType } fro
 import { OrganizationTree } from '@/data-contracts/company/data-contracts';
 import ApiResponse from '@/interfaces/api-service.interface';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsOptional, IsString, ValidateNested } from 'class-validator';
 import { Template } from './template.response';
 import { Organization } from './checklist.response';
 
@@ -43,7 +43,8 @@ export class OrgTemplate implements OrganizationType {
   @ValidateNested({ each: true })
   @Type(() => Template)
   checklists?: Checklist[];
-  @IsEnum(CommunicationChannel)
+  @IsEnum(CommunicationChannel, { each: true })
+  @IsArray()
   communicationChannels?: CommunicationChannel[];
   @IsDateString()
   created?: string;
@@ -71,6 +72,24 @@ export class OrganizationsApiResponse implements ApiResponse<OrganizationType[]>
   @ValidateNested({ each: true })
   @Type(() => Organization)
   data: Organization[];
+  @IsString()
+  message: string;
+}
+
+export class CommunicationChannelsUpdate {
+  @ValidateNested()
+  @Type(() => Organization)
+  @IsOptional()
+  organization?: OrganizationType;
+  @IsInt({ each: true })
+  @IsArray()
+  failed: number[];
+}
+
+export class CommunicationChannelsApiResponse implements ApiResponse<CommunicationChannelsUpdate> {
+  @ValidateNested()
+  @Type(() => CommunicationChannelsUpdate)
+  data: CommunicationChannelsUpdate;
   @IsString()
   message: string;
 }

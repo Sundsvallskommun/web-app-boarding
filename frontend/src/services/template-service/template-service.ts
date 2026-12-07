@@ -16,6 +16,7 @@ import {
 import { ApiResponse, apiService } from '@services/api-service';
 import { createOrganization, getOrganization } from '@services/organization-service';
 import { findOrgInTree } from '@utils/find-org-in-tree';
+import { findDepartment } from '@utils/find-org-path';
 import { useEffect } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTemplateStore } from './use-template-store';
@@ -151,10 +152,16 @@ export const createTemplate: (
     if (!fromOrgTree) {
       throw new Error('No organization found in tree');
     }
+    // Communication channels are decided by the department, so a new unit starts with the department's value.
+    const department = findDepartment(Object.values(orgTree), fromOrgTree.orgId);
+    const departmentOrganization =
+      department && department.orgId !== fromOrgTree.orgId ?
+        await getOrganization(department.orgId).catch(() => undefined)
+      : undefined;
     const data: OrganizationCreateRequest = {
       organizationName: fromOrgTree.orgName || fromOrgTree.orgId.toString(),
       organizationNumber: fromOrgTree.orgId,
-      communicationChannels: ['NO_COMMUNICATION'],
+      communicationChannels: departmentOrganization?.[0]?.communicationChannels ?? ['NO_COMMUNICATION'],
     };
     const newOrganization = await createOrganization(data);
     orgName = newOrganization.organizationName;

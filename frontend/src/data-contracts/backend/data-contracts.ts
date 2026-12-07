@@ -185,7 +185,7 @@ export interface TaskCreateRequest {
 }
 
 export interface OrganizationUpdateRequest {
-  organizationName: string;
+  organizationName?: string;
   communicationChannels: ('EMAIL' | 'NO_COMMUNICATION')[];
 }
 
@@ -452,7 +452,7 @@ export interface OrgTemplate {
   organizationName: string;
   organizationNumber: number;
   checklists: Template[];
-  communicationChannels: 'EMAIL' | 'NO_COMMUNICATION';
+  communicationChannels: ('EMAIL' | 'NO_COMMUNICATION')[];
   /** @pattern \d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d:[0-5]\d.\d+Z? */
   created: string;
   /** @pattern \d{4}-[01]\d-[0-3]\dT[0-2]\d:[0-5]\d:[0-5]\d.\d+Z? */
@@ -466,6 +466,16 @@ export interface OrgTreeApiResponse {
 
 export interface OrganizationApiResponse {
   data: OrgTemplate;
+  message: string;
+}
+
+export interface CommunicationChannelsUpdate {
+  organization?: Organization;
+  failed: number[];
+}
+
+export interface CommunicationChannelsApiResponse {
+  data: CommunicationChannelsUpdate;
   message: string;
 }
 

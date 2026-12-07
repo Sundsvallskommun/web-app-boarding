@@ -47,7 +47,7 @@
     "@types/underscore.string": "^0.0.41",
     "autoprefixer": "^10.6.1",
     "cross-env": "^7.0.3",
-    "cypress": "^15.21.1",
+    "cypress": "^15.21.2",
     "dotenv": "^16.6.1",
     "envalid": "^8.2.0",
     "eslint": "^9.39.5",

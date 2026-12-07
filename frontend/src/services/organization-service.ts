@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  CommunicationChannelsApiResponse,
   Organization,
   OrganizationCreateRequest,
   OrganizationsApiResponse,
+  OrganizationUpdateRequest,
   OrgTemplate,
   OrgTemplateApiResponse,
   OrgTree,
@@ -15,6 +17,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { ApiResponse, apiService } from './api-service';
+
+export type CommunicationChannel = Organization['communicationChannels'][number];
 
 export const getOrgTree = async (orgId: number) =>
   apiService
@@ -77,17 +81,21 @@ export const createOrganization = (orgData: OrganizationCreateRequest) => {
   });
 };
 
-export const updateCommunicationChannels = (orgId: string, orgName: string, communicationChannel: string) => {
-  if (!orgId || !orgName || !communicationChannel) {
+/**
+ * Sets the communication channel for a department (level 2) and every unit below it.
+ * `failed` lists the units that could not be updated. If it is not empty the department
+ * itself is left unchanged and the call can be repeated.
+ */
+export const updateCommunicationChannels = (orgNumber: number, communicationChannel: CommunicationChannel) => {
+  if (!orgNumber || !communicationChannel) {
     throw new Error('Missing required organization data.');
   }
 
-  const orgData = {
-    organizationName: orgName,
+  const orgData: OrganizationUpdateRequest = {
     communicationChannels: [communicationChannel],
   };
 
-  return apiService.patch<ApiResponse<Organization>>(`/org/${orgId}`, orgData).then((res) => {
+  return apiService.patch<CommunicationChannelsApiResponse>(`/org/${orgNumber}`, orgData).then((res) => {
     if (res) {
       return res.data.data;
     }
@@ -216,7 +224,7 @@ export const useOrgTemplates = (orgid: number) => {
             organizationName: fromOrgTree.orgName || fromOrgTree.orgName || '',
             organizationNumber: fromOrgTree.orgId,
             checklists: [],
-            communicationChannels: 'NO_COMMUNICATION',
+            communicationChannels: ['NO_COMMUNICATION'],
             created: '',
             updated: '',
           });

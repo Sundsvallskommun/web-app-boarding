@@ -17,7 +17,6 @@ export const TemplateCard: React.FC<TemplateCardProps> = ({ template, orgId }) =
     <Link href={`/admin/templates/${orgId}/${template.id}`}>
       <Card
         layout="horizontal"
-        href={`/admin/templates/edit/${template.id}`}
         useHoverEffect
         className="max-w-[31.2em]"
         data-cy={`template-card-${template.id}`}
