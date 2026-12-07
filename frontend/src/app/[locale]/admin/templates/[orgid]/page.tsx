@@ -18,7 +18,7 @@ import { findDepartment } from '@utils/find-org-path';
 import { useSnackbar } from '@utils/use-snackbar';
 import Link from 'next/link';
 import { useRouter, useParams } from 'next/navigation';
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 
@@ -79,8 +79,12 @@ const OrgTemplate: React.FC = () => {
   const isDepartment = department?.orgId === orgNumber;
   const mailPostingActive = !!data?.communicationChannels?.includes('EMAIL');
 
+  const [updatingMailPosting, setUpdatingMailPosting] = useState(false);
+  const mailPostingLabelId = useId();
+
   const onSwitchCommunicationChannel = (communicationChannel: CommunicationChannel) => {
-    if (data) {
+    if (data && !updatingMailPosting) {
+      setUpdatingMailPosting(true);
       updateCommunicationChannels(orgNumber, communicationChannel)
         .then((res) => {
           if (res) {
@@ -112,7 +116,8 @@ const OrgTemplate: React.FC = () => {
             message: t('templates:mail_posting.activate_error'),
             status: 'error',
           });
-        });
+        })
+        .finally(() => setUpdatingMailPosting(false));
     }
   };
 
@@ -162,12 +167,16 @@ const OrgTemplate: React.FC = () => {
                 </Alert.Content>
               </Alert>
               <div className="flex items-center gap-12">
-                <p className="text-large m-0">{t('templates:mail_posting.activate')}</p>
+                <p className="text-large m-0" id={mailPostingLabelId}>
+                  {t('templates:mail_posting.activate')}
+                </p>
                 <Switch
                   data-cy="communication-channel-switch"
+                  aria-labelledby={mailPostingLabelId}
                   checked={mailPostingActive}
                   onChange={() => onSwitchCommunicationChannel(mailPostingActive ? 'NO_COMMUNICATION' : 'EMAIL')}
                   color="gronsta"
+                  disabled={updatingMailPosting}
                 />
               </div>
             </section>
