@@ -46,9 +46,14 @@
   "activities_for_employee": "Aktiviteter för medarbetare",
   "no_org_template" : "Det finns ingen mall för {{org}}",
   "mail_posting": {
+    "title" : "Mailutskick",
     "activate" : "Aktivera mailutskick",
-    "activate_information" : "Mallen måste publiceras innan du kan aktivera mailutskicket.",
+    "activate_information" : "Mailutskick gäller {{org}} och alla underliggande enheter.",
     "activate_error" : "Det gick inte att aktivera mailutskick",
+    "partial_error" : "Mailutskick kunde inte uppdateras för {{count}} underliggande enheter. Försök igen.",
+    "inherited_active" : "Mailutskick är aktiverat för {{org}}.",
+    "inherited_inactive" : "Mailutskick är inte aktiverat för {{org}}.",
+    "controlled_by" : "Mailutskick styrs av",
     "activate_success" : "Mailutskick aktiverades för {{org}}",
     "deactivate_success" : "Mailutskick avaktiverades för {{org}}"
   }

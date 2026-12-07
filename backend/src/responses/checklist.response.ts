@@ -287,6 +287,7 @@ export class TaskCreateRequest implements TaskCreateRequestType {
 
 export class OrganizationUpdateRequest implements OrganizationUpdateRequestType {
   @IsString()
+  @IsOptional()
   organizationName?: string | null;
   @IsEnum(CommunicationChannel, { each: true })
   @IsArray()
