@@ -11,7 +11,7 @@ import {
   OrgTreeApiResponse,
 } from '@/responses/organization.response';
 import ApiService, { ApiResponse } from '@/services/api.service';
-import { updateDepartmentCommunicationChannels } from '@/services/organization.service';
+import { getCommunicationChannelsForNewUnit, updateDepartmentCommunicationChannels } from '@/services/organization.service';
 import { APIS, MUNICIPALITY_ID } from '@config';
 import authMiddleware from '@middlewares/auth.middleware';
 import { Response } from 'express';
@@ -96,15 +96,21 @@ export class OrganizationController {
   @UseBefore(authMiddleware, hasOrgPermissions)
   async createOrganization(
     @Req() req: RequestWithUser,
-    @Body() data: OrganizationCreateRequest,
+    @Param('orgId') orgId: number,
+    @Body() body: OrganizationCreateRequest,
     @Res() response: Response<ApiResponse<OrganizationCreateRequest>>,
   ): Promise<Response<ApiResponse<OrganizationCreateRequest>>> {
     const { name } = req.user;
-    if (!name) {
+    if (!name || !orgId || body.organizationNumber !== orgId) {
       throw new HttpException(400, 'Bad Request');
     }
 
     try {
+      const data: OrganizationCreateRequest = {
+        organizationName: body.organizationName,
+        organizationNumber: orgId,
+        communicationChannels: await getCommunicationChannelsForNewUnit(orgId, req.user),
+      };
       const res = await this.apiService.post<never, OrganizationCreateRequest>(
         {
           url: `${this.checklist.name}/${this.checklist.version}/${MUNICIPALITY_ID}/organizations`,

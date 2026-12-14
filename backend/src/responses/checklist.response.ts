@@ -175,6 +175,7 @@ export class OrganizationCreateRequest implements OrganizationCreateRequestType 
   organizationNumber: number;
   @IsEnum(CommunicationChannel, { each: true })
   @IsArray()
+  @IsOptional()
   communicationChannels?: CommunicationChannel[];
 }
 

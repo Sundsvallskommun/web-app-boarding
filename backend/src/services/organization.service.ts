@@ -30,7 +30,7 @@ const traverseOrgTree = (orgTree: OrganizationTree, children: number[]) => {
 };
 
 export interface CommunicationChannelsUpdateResult {
-  organization?: Organization;
+  /** The units that could not be updated. Empty when the department and every unit below it has the new value. */
   failed: number[];
 }
 
@@ -141,16 +141,62 @@ export const updateDepartmentCommunicationChannels = async (
       failed.push(org.orgId);
     });
 
-  // 10 updates at a time, one batch after another, so a large department does not flood the checklist API
-  for (const batch of chunk(descendants, 10)) {
-    await Promise.all(batch.map(applyAndCollect));
-  }
+  // At most 20 updates run at the same time, so a large department does not flood the checklist API.
+  // A new update starts as soon as one finishes, so one slow unit does not hold the others back.
+  let next = 0;
+  const worker = async () => {
+    while (next < descendants.length) {
+      await applyAndCollect(descendants[next++]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(20, descendants.length) }, worker));
+
   if (failed.length === 0) {
     await applyAndCollect(department);
   }
 
-  const organization = await getOrganization(orgNumber, user).catch(() => undefined);
-  return { organization, failed };
+  return { failed };
+};
+
+/** Finds the department (level 2) that a unit belongs to by walking up the organization tree. */
+const getDepartmentNumber = async (orgNumber: number, user: ClientUser): Promise<number | undefined> => {
+  const apiService = new ApiService();
+  const company = APIS.find(api => api.name === 'company');
+  let current = orgNumber;
+  // The tree is only a handful of levels deep. The limit is a guard against a loop in the data.
+  for (let i = 0; i < 10 && current; i++) {
+    const org = (await apiService.get<OrganizationTree>({ url: `${company.name}/${company.version}/${MUNICIPALITY_ID}/${current}/orgtree` }, user))
+      .data;
+    if (!org?.orgId || !org.treeLevel || org.treeLevel < 2) {
+      return undefined;
+    }
+    if (org.treeLevel === 2) {
+      return org.orgId;
+    }
+    current = org.parentId;
+  }
+  return undefined;
+};
+
+/**
+ * The communication channels a new unit starts with. The department decides, so the unit gets
+ * the department's value. Without a department value the unit starts without communication,
+ * which is also the case when the lookup fails, so email is never turned on by mistake.
+ */
+export const getCommunicationChannelsForNewUnit = async (orgNumber: number, user: ClientUser): Promise<CommunicationChannel[]> => {
+  try {
+    const departmentNumber = await getDepartmentNumber(orgNumber, user);
+    if (!departmentNumber || departmentNumber === orgNumber) {
+      return [CommunicationChannel.NO_COMMUNICATION];
+    }
+    const department = await getOrganization(departmentNumber, user);
+    return department?.communicationChannels?.length ? department.communicationChannels : [CommunicationChannel.NO_COMMUNICATION];
+  } catch (e) {
+    if (e?.status !== 404) {
+      logger.error(`Could not get the department's communication channels for organization ${orgNumber}: ${e?.message}`);
+    }
+    return [CommunicationChannel.NO_COMMUNICATION];
+  }
 };
 
 export const getOrganization = async (orgId: number, user: ClientUser) => {

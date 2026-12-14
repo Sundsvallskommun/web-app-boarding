@@ -81,7 +81,9 @@ describe('Uses the organization templates', () => {
   });
 
   it('can toggle communication channel on department level', () => {
-    cy.intercept('PATCH', '**/api/org/27752', { data: { failed: [] }, message: 'success' }).as('patchOrganization');
+    cy.intercept('PATCH', '**/api/org/27752', { body: { data: { failed: [] }, message: 'success' }, delay: 1000 }).as(
+      'patchOrganization'
+    );
     cy.visit('http://localhost:3000/admin/templates');
     cy.get('[data-cy="organization-tree"]').within(() => {
       cy.get('a[data-menuindex="2775"]').contains('Org 2775').click();
@@ -91,9 +93,16 @@ describe('Uses the organization templates', () => {
     cy.get('[data-cy="communication-channel-inherited"]').should('not.exist');
 
     cy.get('[data-cy="communication-channel-switch"]').should('exist').siblings('.sk-form-switch').click();
+    // The switch shows the new value while the update is running, and the page stays as it is
+    cy.get('[data-cy="communication-channel-updating"]').should('contain.text', 'Uppdaterar underliggande enheter');
+    cy.get('[data-cy="communication-channel-switch"]').should('be.checked').and('be.disabled');
+    cy.get('[data-cy^="template-card-"]').should('have.length', 1);
     cy.wait('@patchOrganization').its('request.body').should('deep.equal', { communicationChannels: ['EMAIL'] });
 
     cy.get('.sk-snackbar-content').should('exist').contains('Mailutskick aktiverades för Org 2775');
+    cy.get('[data-cy="communication-channel-updating"]').should('be.empty');
+    cy.get('[data-cy="communication-channel-switch"]').should('be.checked').and('not.be.disabled');
+    cy.get('[data-cy^="template-card-"]').should('have.length', 1);
   });
 
   it('shows an error when some units could not be updated', () => {

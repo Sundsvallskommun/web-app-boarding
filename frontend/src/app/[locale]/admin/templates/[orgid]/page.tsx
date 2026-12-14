@@ -13,7 +13,7 @@ import {
 import { createTemplate, useTemplate } from '@services/template-service/template-service';
 import { useUserStore } from '@services/user-service/user-service';
 import LucideIcon from '@sk-web-gui/lucide-icon';
-import { Alert, Button, Switch } from '@sk-web-gui/react';
+import { Alert, Button, Spinner, Switch } from '@sk-web-gui/react';
 import { findDepartment } from '@utils/find-org-path';
 import { useSnackbar } from '@utils/use-snackbar';
 import Link from 'next/link';
@@ -32,7 +32,7 @@ const OrgTemplate: React.FC = () => {
   const { data: orgTree } = useOrgTreeStore();
 
   const { setData: setTemplateData } = useTemplate('');
-  const { data, loaded, loading, refresh: refreshOrgTemplates } = useOrgTemplates(Number.parseInt(orgid, 10));
+  const { data, loaded, setCommunicationChannels } = useOrgTemplates(Number.parseInt(orgid, 10));
 
   useEffect(() => {
     setTemplateData(null);
@@ -79,17 +79,24 @@ const OrgTemplate: React.FC = () => {
   const isDepartment = department?.orgId === orgNumber;
   const mailPostingActive = !!data?.communicationChannels?.includes('EMAIL');
 
-  const [updatingMailPosting, setUpdatingMailPosting] = useState(false);
+  const [pendingMailPosting, setPendingMailPosting] = useState<{
+    orgNumber: number;
+    communicationChannel: CommunicationChannel;
+  } | null>(null);
+  const updatingMailPosting = pendingMailPosting?.orgNumber === orgNumber;
+  const mailPostingChecked =
+    updatingMailPosting ? pendingMailPosting.communicationChannel === 'EMAIL' : mailPostingActive;
   const mailPostingLabelId = useId();
 
   const onSwitchCommunicationChannel = (communicationChannel: CommunicationChannel) => {
-    if (data && !updatingMailPosting) {
-      setUpdatingMailPosting(true);
+    if (data && !pendingMailPosting) {
+      const organizationName = data.organizationName;
+      setPendingMailPosting({ orgNumber, communicationChannel });
       updateCommunicationChannels(orgNumber, communicationChannel)
         .then((res) => {
           if (res) {
-            refreshOrgTemplates(orgNumber);
             if (res.failed.length > 0) {
+              // The department keeps its old value until every unit below it has been updated
               toastMessage({
                 position: 'bottom',
                 closeable: false,
@@ -97,13 +104,14 @@ const OrgTemplate: React.FC = () => {
                 status: 'error',
               });
             } else {
+              setCommunicationChannels([communicationChannel]);
               toastMessage({
                 position: 'bottom',
                 closeable: false,
                 message:
                   communicationChannel === 'EMAIL' ?
-                    t('templates:mail_posting.activate_success', { org: data.organizationName })
-                  : t('templates:mail_posting.deactivate_success', { org: data.organizationName }),
+                    t('templates:mail_posting.activate_success', { org: organizationName })
+                  : t('templates:mail_posting.deactivate_success', { org: organizationName }),
                 status: 'success',
               });
             }
@@ -117,7 +125,7 @@ const OrgTemplate: React.FC = () => {
             status: 'error',
           });
         })
-        .finally(() => setUpdatingMailPosting(false));
+        .finally(() => setPendingMailPosting(null));
     }
   };
 
@@ -127,7 +135,7 @@ const OrgTemplate: React.FC = () => {
       postTitle={t('templates:templates_for_org', { org: data?.organizationName })}
       headerTitle={`${t('common:title')} - ${t('common:admin')}`}
     >
-      {loading || !data ?
+      {!data || data.organizationNumber !== orgNumber ?
         <LoaderFullScreen />
       : <div className="my-40">
           <div className="pt-40">
@@ -173,11 +181,19 @@ const OrgTemplate: React.FC = () => {
                 <Switch
                   data-cy="communication-channel-switch"
                   aria-labelledby={mailPostingLabelId}
-                  checked={mailPostingActive}
+                  checked={mailPostingChecked}
                   onChange={() => onSwitchCommunicationChannel(mailPostingActive ? 'NO_COMMUNICATION' : 'EMAIL')}
                   color="gronsta"
-                  disabled={updatingMailPosting}
+                  disabled={!!pendingMailPosting}
                 />
+                <div className="flex items-center gap-8" role="status" data-cy="communication-channel-updating">
+                  {updatingMailPosting ?
+                    <>
+                      <Spinner size={2} aria-hidden="true" />
+                      <span>{t('templates:mail_posting.updating')}</span>
+                    </>
+                  : null}
+                </div>
               </div>
             </section>
           : null}

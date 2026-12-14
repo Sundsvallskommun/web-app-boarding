@@ -116,7 +116,7 @@ export interface EmployeeChecklistApiResponse {
 export interface OrganizationCreateRequest {
   organizationName: string;
   organizationNumber: number;
-  communicationChannels: ('EMAIL' | 'NO_COMMUNICATION')[];
+  communicationChannels?: ('EMAIL' | 'NO_COMMUNICATION')[];
 }
 
 export interface CustomTask {
@@ -470,7 +470,6 @@ export interface OrganizationApiResponse {
 }
 
 export interface CommunicationChannelsUpdate {
-  organization?: Organization;
   failed: number[];
 }
 

@@ -77,10 +77,6 @@ export class OrganizationsApiResponse implements ApiResponse<OrganizationType[]>
 }
 
 export class CommunicationChannelsUpdate {
-  @ValidateNested()
-  @Type(() => Organization)
-  @IsOptional()
-  organization?: OrganizationType;
   @IsInt({ each: true })
   @IsArray()
   failed: number[];

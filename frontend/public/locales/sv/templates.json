@@ -49,6 +49,7 @@
     "title" : "Mailutskick",
     "activate" : "Aktivera mailutskick",
     "activate_information" : "Mailutskick gäller {{org}} och alla underliggande enheter.",
+    "updating" : "Uppdaterar underliggande enheter. Det kan ta en stund.",
     "activate_error" : "Det gick inte att aktivera mailutskick",
     "partial_error" : "Mailutskick kunde inte uppdateras för {{count}} underliggande enheter. Försök igen.",
     "inherited_active" : "Mailutskick är aktiverat för {{org}}.",

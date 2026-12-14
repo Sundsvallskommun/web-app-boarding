@@ -205,8 +205,10 @@ export const useOrgTemplates = (orgid: number) => {
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const refresh = (_orgid: number) => {
-    setData(undefined);
-    setLoaded(false);
+    if (data?.organizationNumber !== orgid) {
+      setData(undefined);
+      setLoaded(false);
+    }
     setLoading(true);
     getOrgTemplate(orgid)
       .then((res) => {
@@ -241,5 +243,14 @@ export const useOrgTemplates = (orgid: number) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgid]);
 
-  return { data, loaded, loading, refresh };
+  /** Updates the communication channels in place, without fetching the organization again. */
+  const setCommunicationChannels = (communicationChannels: OrgTemplate['communicationChannels']) => {
+    // Read from the store, since the user may have moved to another organization while the update was running.
+    const current = useOrgTemplatesStore.getState().data;
+    if (current?.organizationNumber === orgid) {
+      setData({ ...current, communicationChannels });
+    }
+  };
+
+  return { data, loaded, loading, refresh, setCommunicationChannels };
 };
