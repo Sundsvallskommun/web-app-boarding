@@ -22,6 +22,7 @@ interface MailPostingToggle {
  * the saved value if the update fails.
  */
 export const useMailPostingToggle = (
+  orgNumber: number,
   organization: OrgTemplate | undefined,
   onUpdated: (communicationChannels: CommunicationChannel[]) => void
 ): MailPostingToggle => {
@@ -32,7 +33,7 @@ export const useMailPostingToggle = (
   );
 
   const active = !!organization?.communicationChannels?.includes('EMAIL');
-  const updating = !!pending && pending.orgNumber === organization?.organizationNumber;
+  const updating = pending?.orgNumber === orgNumber;
 
   const toast = (message: string, status: 'success' | 'error') =>
     toastMessage({ position: 'bottom', closeable: false, message, status });
@@ -41,7 +42,7 @@ export const useMailPostingToggle = (
     if (!organization || pending) {
       return;
     }
-    const { organizationNumber: orgNumber, organizationName: org } = organization;
+    const org = organization.organizationName;
     const communicationChannel: CommunicationChannel = active ? 'NO_COMMUNICATION' : 'EMAIL';
     setPending({ orgNumber, communicationChannel });
     try {

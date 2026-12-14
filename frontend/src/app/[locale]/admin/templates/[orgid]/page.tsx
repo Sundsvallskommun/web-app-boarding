@@ -31,7 +31,7 @@ const OrgTemplate: React.FC = () => {
   const { data: orgTree } = useOrgTreeStore();
 
   const { setData: setTemplateData } = useTemplate('');
-  const { data, loaded, setCommunicationChannels } = useOrgTemplates(Number.parseInt(orgid, 10));
+  const { data, loaded, loading, setCommunicationChannels } = useOrgTemplates(Number.parseInt(orgid, 10));
 
   useEffect(() => {
     setTemplateData(null);
@@ -76,9 +76,8 @@ const OrgTemplate: React.FC = () => {
   const orgNumber = Number.parseInt(orgid, 10);
   const department = useMemo(() => findDepartment(Object.values(orgTree), orgNumber), [orgTree, orgNumber]);
   const isDepartment = department?.orgId === orgNumber;
-  const mailPostingToggle = useMailPostingToggle(data, setCommunicationChannels);
-  // Data that belongs to another organization is never shown
-  const organization = data?.organizationNumber === orgNumber ? data : undefined;
+  const mailPostingToggle = useMailPostingToggle(orgNumber, data, setCommunicationChannels);
+  const organization = loading ? undefined : data;
 
   return (
     <AdminLayout

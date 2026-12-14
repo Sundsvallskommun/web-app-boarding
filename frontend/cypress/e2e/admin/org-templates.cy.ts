@@ -16,7 +16,12 @@ describe('Uses the organization templates', () => {
     cy.intercept('GET', '**/api/org/21/template', { statusCode: 404 });
     cy.intercept('GET', '**/api/org/13/template', { fixture: 'templates-org-13.json' });
     cy.intercept('GET', '**/api/org/2775/template', { fixture: 'templates-org-2775.json' });
-    cy.intercept('GET', '**/api/org/27752/template', { fixture: 'templates-org-2775.json' });
+    // Org 27752 has the same templates as org 2775, under its own name and number
+    cy.fixture('templates-org-2775.json').then((fixture) => {
+      cy.intercept('GET', '**/api/org/27752/template', {
+        data: { ...fixture.data, organizationName: 'Org2 AO Org2', organizationNumber: 27752 },
+      });
+    });
     cy.intercept('GET', '**/api/org/2669/template', { fixture: 'templates-org-2669.json' });
     cy.intercept('GET', '**/api/templates/4b955690-f49d-4116-8c94-6076d93c6303', {
       fixture: 'template-4b955690.json',
@@ -99,7 +104,7 @@ describe('Uses the organization templates', () => {
     cy.get('[data-cy^="template-card-"]').should('have.length', 1);
     cy.wait('@patchOrganization').its('request.body').should('deep.equal', { communicationChannels: ['EMAIL'] });
 
-    cy.get('.sk-snackbar-content').should('exist').contains('Mailutskick aktiverades för Org 2775');
+    cy.get('.sk-snackbar-content').should('exist').contains('Mailutskick aktiverades för Org2 AO Org2');
     cy.get('[data-cy="communication-channel-updating"]').should('be.empty');
     cy.get('[data-cy="communication-channel-switch"]').should('be.checked').and('not.be.disabled');
     cy.get('[data-cy^="template-card-"]').should('have.length', 1);
