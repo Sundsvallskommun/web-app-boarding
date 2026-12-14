@@ -142,13 +142,9 @@ export const updateDepartmentCommunicationChannels = async (
     });
 
   // At most 20 updates run at the same time, so a large department does not flood the checklist API.
-  // A new update starts as soon as one finishes, so one slow unit does not hold the others back.
+  // Each worker takes the next unit as soon as it has finished one, so one slow unit does not hold the others back.
   let next = 0;
-  const worker = async () => {
-    while (next < descendants.length) {
-      await applyAndCollect(descendants[next++]);
-    }
-  };
+  const worker = (): Promise<void> => (next < descendants.length ? applyAndCollect(descendants[next++]).then(worker) : Promise.resolve());
   await Promise.all(Array.from({ length: Math.min(20, descendants.length) }, worker));
 
   if (failed.length === 0) {
@@ -159,23 +155,19 @@ export const updateDepartmentCommunicationChannels = async (
 };
 
 /** Finds the department (level 2) that a unit belongs to by walking up the organization tree. */
-const getDepartmentNumber = async (orgNumber: number, user: ClientUser): Promise<number | undefined> => {
+const getDepartmentNumber = async (orgNumber: number | undefined, user: ClientUser, levelsLeft = 10): Promise<number | undefined> => {
+  // The tree is only a handful of levels deep. The limit is a guard against a loop in the data.
+  if (!orgNumber || levelsLeft === 0) {
+    return undefined;
+  }
   const apiService = new ApiService();
   const company = APIS.find(api => api.name === 'company');
-  let current = orgNumber;
-  // The tree is only a handful of levels deep. The limit is a guard against a loop in the data.
-  for (let i = 0; i < 10 && current; i++) {
-    const org = (await apiService.get<OrganizationTree>({ url: `${company.name}/${company.version}/${MUNICIPALITY_ID}/${current}/orgtree` }, user))
-      .data;
-    if (!org?.orgId || !org.treeLevel || org.treeLevel < 2) {
-      return undefined;
-    }
-    if (org.treeLevel === 2) {
-      return org.orgId;
-    }
-    current = org.parentId;
+  const org = (await apiService.get<OrganizationTree>({ url: `${company.name}/${company.version}/${MUNICIPALITY_ID}/${orgNumber}/orgtree` }, user))
+    .data;
+  if (!org?.orgId || !org.treeLevel || org.treeLevel < 2) {
+    return undefined;
   }
-  return undefined;
+  return org.treeLevel === 2 ? org.orgId : getDepartmentNumber(org.parentId, user, levelsLeft - 1);
 };
 
 /**
