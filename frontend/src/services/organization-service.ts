@@ -1,9 +1,11 @@
 'use client';
 
 import {
+  CommunicationChannelsApiResponse,
   Organization,
   OrganizationCreateRequest,
   OrganizationsApiResponse,
+  OrganizationUpdateRequest,
   OrgTemplate,
   OrgTemplateApiResponse,
   OrgTree,
@@ -15,6 +17,8 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import { ApiResponse, apiService } from './api-service';
+
+export type CommunicationChannel = Organization['communicationChannels'][number];
 
 export const getOrgTree = async (orgId: number) =>
   apiService
@@ -77,17 +81,21 @@ export const createOrganization = (orgData: OrganizationCreateRequest) => {
   });
 };
 
-export const updateCommunicationChannels = (orgId: string, orgName: string, communicationChannel: string) => {
-  if (!orgId || !orgName || !communicationChannel) {
+/**
+ * Sets the communication channel for a department (level 2) and every unit below it.
+ * `failed` lists the units that could not be updated. If it is not empty the department
+ * itself is left unchanged and the call can be repeated.
+ */
+export const updateCommunicationChannels = (orgNumber: number, communicationChannel: CommunicationChannel) => {
+  if (!orgNumber || !communicationChannel) {
     throw new Error('Missing required organization data.');
   }
 
-  const orgData = {
-    organizationName: orgName,
+  const orgData: OrganizationUpdateRequest = {
     communicationChannels: [communicationChannel],
   };
 
-  return apiService.patch<ApiResponse<Organization>>(`/org/${orgId}`, orgData).then((res) => {
+  return apiService.patch<CommunicationChannelsApiResponse>(`/org/${orgNumber}`, orgData).then((res) => {
     if (res) {
       return res.data.data;
     }
@@ -197,8 +205,10 @@ export const useOrgTemplates = (orgid: number) => {
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const refresh = (_orgid: number) => {
-    setData(undefined);
-    setLoaded(false);
+    if (data?.organizationNumber !== orgid) {
+      setData(undefined);
+      setLoaded(false);
+    }
     setLoading(true);
     getOrgTemplate(orgid)
       .then((res) => {
@@ -216,7 +226,7 @@ export const useOrgTemplates = (orgid: number) => {
             organizationName: fromOrgTree.orgName || fromOrgTree.orgName || '',
             organizationNumber: fromOrgTree.orgId,
             checklists: [],
-            communicationChannels: 'NO_COMMUNICATION',
+            communicationChannels: ['NO_COMMUNICATION'],
             created: '',
             updated: '',
           });
@@ -233,5 +243,14 @@ export const useOrgTemplates = (orgid: number) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgid]);
 
-  return { data, loaded, loading, refresh };
+  /** Updates the communication channels in place, without fetching the organization again. */
+  const setCommunicationChannels = (communicationChannels: OrgTemplate['communicationChannels']) => {
+    // Read from the store, since the user may have moved to another organization while the update was running.
+    const current = useOrgTemplatesStore.getState().data;
+    if (current?.organizationNumber === orgid) {
+      setData({ ...current, communicationChannels });
+    }
+  };
+
+  return { data, loaded, loading, refresh, setCommunicationChannels };
 };

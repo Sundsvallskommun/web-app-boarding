@@ -1,21 +1,27 @@
 'use client';
 
+import {
+  MailPostingInherited,
+  MailPostingSwitch,
+  useMailPostingToggle,
+} from '@components/admin/mail-posting/mail-posting.component';
 import { TemplateCard } from '@components/admin/template-card/template-card.component';
 import LoaderFullScreen from '@components/loader/loader-fullscreen';
 import { Template, User } from '@data-contracts/backend/data-contracts';
 import AdminLayout from '@layouts/admin-layout/admin-layout.component';
-import { updateCommunicationChannels, useOrgTemplates, useOrgTreeStore } from '@services/organization-service';
+import { useOrgTemplates, useOrgTreeStore } from '@services/organization-service';
 import { createTemplate, useTemplate } from '@services/template-service/template-service';
 import { useUserStore } from '@services/user-service/user-service';
 import LucideIcon from '@sk-web-gui/lucide-icon';
-import { Button, Switch } from '@sk-web-gui/react';
+import { Button } from '@sk-web-gui/react';
+import { findDepartment } from '@utils/find-org-path';
 import { useSnackbar } from '@utils/use-snackbar';
 import { useRouter, useParams } from 'next/navigation';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 
-export const OrgTemplate: React.FC = () => {
+const OrgTemplate: React.FC = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const params = useParams<{ orgid: string }>();
@@ -25,7 +31,7 @@ export const OrgTemplate: React.FC = () => {
   const { data: orgTree } = useOrgTreeStore();
 
   const { setData: setTemplateData } = useTemplate('');
-  const { data, loaded, loading, refresh: refreshOrgTemplates } = useOrgTemplates(Number.parseInt(orgid, 10));
+  const { data, loaded, loading, setCommunicationChannels } = useOrgTemplates(Number.parseInt(orgid, 10));
 
   useEffect(() => {
     setTemplateData(null);
@@ -66,33 +72,12 @@ export const OrgTemplate: React.FC = () => {
       });
   };
 
-  const onSwitchCommunicationChannel = (orgName: string, communicationChannel: string) => {
-    if (data && orgName && communicationChannel) {
-      updateCommunicationChannels(data.id, orgName, communicationChannel)
-        .then((res) => {
-          if (res) {
-            refreshOrgTemplates(res.organizationNumber);
-            toastMessage({
-              position: 'bottom',
-              closeable: false,
-              message:
-                res.communicationChannels[0] === 'EMAIL' ?
-                  t('templates:mail_posting.activate_success', { org: data.organizationName })
-                : t('templates:mail_posting.deactivate_success', { org: data.organizationName }),
-              status: 'success',
-            });
-          }
-        })
-        .catch(() => {
-          toastMessage({
-            position: 'bottom',
-            closeable: false,
-            message: t('templates:mail_posting.activate_error'),
-            status: 'error',
-          });
-        });
-    }
-  };
+  // Mail posting is decided on department level and applies to every unit below it.
+  const orgNumber = Number.parseInt(orgid, 10);
+  const department = useMemo(() => findDepartment(Object.values(orgTree), orgNumber), [orgTree, orgNumber]);
+  const isDepartment = department?.orgId === orgNumber;
+  const mailPostingToggle = useMailPostingToggle(orgNumber, data, setCommunicationChannels);
+  const organization = loading ? undefined : data;
 
   return (
     <AdminLayout
@@ -100,11 +85,10 @@ export const OrgTemplate: React.FC = () => {
       postTitle={t('templates:templates_for_org', { org: data?.organizationName })}
       headerTitle={`${t('common:title')} - ${t('common:admin')}`}
     >
-      {loading || !data ?
-        <LoaderFullScreen />
-      : <div className="my-40 flex justify-between">
+      {organization ?
+        <div className="my-40">
           <div className="pt-40">
-            <h2 className="text-h2-sm md:text-h2-md xl:text-h2-lg mb-40">{data?.organizationName}</h2>
+            <h2 className="text-h2-sm md:text-h2-md xl:text-h2-lg mb-40">{organization.organizationName}</h2>
             {loaded && (
               <div className="flex flex-wrap">
                 {currentTemplates.length > 0 ?
@@ -112,7 +96,7 @@ export const OrgTemplate: React.FC = () => {
                     .toSorted((a, b) => b.version - a.version)
                     .map((template) => <TemplateCard orgId={orgid} template={template} key={template.id} />)
                 : <div>
-                    <p>{t('templates:no_org_template', { org: data?.organizationName })}</p>
+                    <p>{t('templates:no_org_template', { org: organization.organizationName })}</p>
                     {editable(orgid, user) ?
                       <Button
                         className="mt-40"
@@ -128,37 +112,12 @@ export const OrgTemplate: React.FC = () => {
               </div>
             )}
           </div>
-          {currentTemplates.length > 0 && editable(orgid, user) ?
-            <div className="w-[240px] mr-32">
-              <div className="flex gap-12 mb-12">
-                <p className="text-large">{t('templates:mail_posting.activate')}</p>
-                <div>
-                  <Switch
-                    data-cy="communication-channel-switch"
-                    defaultChecked={data.communicationChannels[0] === 'EMAIL'}
-                    onChange={() =>
-                      onSwitchCommunicationChannel(
-                        data.organizationName,
-                        data.communicationChannels[0] === 'EMAIL' ? 'NO_COMMUNICATION' : 'EMAIL'
-                      )
-                    }
-                    color="gronsta"
-                    disabled={currentTemplates[0].lifeCycle === 'CREATED'}
-                  />
-                </div>
-              </div>
-              {currentTemplates[0].lifeCycle === 'CREATED' ?
-                <div className="flex p-10 bg-background-200 rounded-button">
-                  <div>
-                    <LucideIcon className="mr-6" size="2rem" name="info" color="vattjom" />
-                  </div>
-                  <p className="p-0 m-0">{t('templates:mail_posting.activate_information')}</p>
-                </div>
-              : null}
-            </div>
-          : null}
+          {isDepartment && editable(orgid, user) && (
+            <MailPostingSwitch organizationName={organization.organizationName} toggle={mailPostingToggle} />
+          )}
+          {department && !isDepartment && <MailPostingInherited organization={organization} department={department} />}
         </div>
-      }
+      : <LoaderFullScreen />}
     </AdminLayout>
   );
 };

@@ -151,10 +151,10 @@ export const createTemplate: (
     if (!fromOrgTree) {
       throw new Error('No organization found in tree');
     }
+    // The backend sets the communication channels from the department that the unit belongs to
     const data: OrganizationCreateRequest = {
       organizationName: fromOrgTree.orgName || fromOrgTree.orgId.toString(),
       organizationNumber: fromOrgTree.orgId,
-      communicationChannels: ['NO_COMMUNICATION'],
     };
     const newOrganization = await createOrganization(data);
     orgName = newOrganization.organizationName;
