@@ -3,8 +3,15 @@ import { HttpException } from '@/exceptions/HttpException';
 import { RequestWithUser } from '@/interfaces/auth.interface';
 import { hasOrgPermissions } from '@/middlewares/permissions.middleware';
 import { Organization, OrganizationCreateRequest, OrganizationUpdateRequest } from '@/responses/checklist.response';
-import { OrganizationApiResponse, OrganizationsApiResponse, OrgTemplateApiResponse, OrgTreeApiResponse } from '@/responses/organization.response';
+import {
+  CommunicationChannelsApiResponse,
+  OrganizationApiResponse,
+  OrganizationsApiResponse,
+  OrgTemplateApiResponse,
+  OrgTreeApiResponse,
+} from '@/responses/organization.response';
 import ApiService, { ApiResponse } from '@/services/api.service';
+import { getCommunicationChannelsForNewUnit, updateDepartmentCommunicationChannels } from '@/services/organization.service';
 import { APIS, MUNICIPALITY_ID } from '@config';
 import authMiddleware from '@middlewares/auth.middleware';
 import { Response } from 'express';
@@ -89,15 +96,21 @@ export class OrganizationController {
   @UseBefore(authMiddleware, hasOrgPermissions)
   async createOrganization(
     @Req() req: RequestWithUser,
-    @Body() data: OrganizationCreateRequest,
+    @Param('orgId') orgId: number,
+    @Body() body: OrganizationCreateRequest,
     @Res() response: Response<ApiResponse<OrganizationCreateRequest>>,
   ): Promise<Response<ApiResponse<OrganizationCreateRequest>>> {
     const { name } = req.user;
-    if (!name) {
+    if (!name || !orgId || body.organizationNumber !== orgId) {
       throw new HttpException(400, 'Bad Request');
     }
 
     try {
+      const data: OrganizationCreateRequest = {
+        organizationName: body.organizationName,
+        organizationNumber: orgId,
+        communicationChannels: await getCommunicationChannelsForNewUnit(orgId, req.user),
+      };
       const res = await this.apiService.post<never, OrganizationCreateRequest>(
         {
           url: `${this.checklist.name}/${this.checklist.version}/${MUNICIPALITY_ID}/organizations`,
@@ -184,20 +197,20 @@ export class OrganizationController {
   }
 
   @Patch('/org/:orgId')
-  @OpenAPI({ summary: 'Update communication channels' })
-  @ResponseSchema(OrganizationsApiResponse)
-  @UseBefore(authMiddleware)
+  @OpenAPI({ summary: 'Update communication channels for a department and every unit below it' })
+  @ResponseSchema(CommunicationChannelsApiResponse)
+  @UseBefore(authMiddleware, hasOrgPermissions)
   async updateCommunicationChannels(
     @Req() req: RequestWithUser,
-    @Param('orgId') orgId: string,
+    @Param('orgId') orgId: number,
     @Body() data: OrganizationUpdateRequest,
-  ): Promise<ApiResponse<Organization>> {
+  ): Promise<CommunicationChannelsApiResponse> {
     const { name } = req.user;
-    if (!name || !data.communicationChannels) {
+    if (!name || !orgId || !data.communicationChannels?.length) {
       throw new HttpException(400, 'Bad Request');
     }
 
-    const url = `${this.checklist.name}/${this.checklist.version}/${MUNICIPALITY_ID}/organizations/${orgId}`;
-    return await this.apiService.patch<Organization, OrganizationUpdateRequest>({ url, data }, req.user);
+    const result = await updateDepartmentCommunicationChannels(orgId, data.communicationChannels, req.user);
+    return { data: result, message: 'success' };
   }
 }
